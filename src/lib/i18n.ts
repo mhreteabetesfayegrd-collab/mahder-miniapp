@@ -90,6 +90,11 @@ export interface Translations {
   qvFiles: string;
   qvPinned: string;
   sortLabel: string;
+  filtersLabel: string;
+  filterFolderType: string;
+  filterTags: string;
+  filterShortcuts: string;
+  resetFilters: string;
   sortRelevance: string;
   sortDueSoon: string;
   sortAmountDesc: string;
@@ -307,7 +312,7 @@ export interface Translations {
 const en: Translations = {
   appName: 'Mahder',
   appNameAlt: 'ማህደር',
-  tagline: 'Encrypted personal paper & bill folder',
+  tagline: 'Private papers & bills',
   greetingPrefix: 'Selam',
   independentShort: 'Always encrypted · No government affiliation',
   independentTitle: 'Independent & Private',
@@ -370,7 +375,7 @@ const en: Translations = {
   navFolder: 'Folder',
   navAlerts: 'Alerts',
   navSettings: 'Settings',
-  searchPlaceholder: 'Search name, number, ሊብሬ, status:unpaid, year:2019…',
+  searchPlaceholder: 'Search papers…',
   queryHint: 'Try: status:unpaid · has:file · year:2019',
   allCategories: 'All',
   addDocument: 'Add paper',
@@ -381,7 +386,7 @@ const en: Translations = {
   sampleBadge: 'Sample',
   fileCountSingle: '1 file',
   fileCountPlural: (n) => `${n} files`,
-  clearSampleBanner: 'Viewing sample encrypted cards with fake placeholder details.',
+  clearSampleBanner: 'These are samples, not real papers.',
   clearSampleAction: 'Remove samples',
   emptyTitle: 'Your vault is empty',
   emptyBody:
@@ -397,6 +402,11 @@ const en: Translations = {
   qvFiles: 'Has files',
   qvPinned: 'Pinned',
   sortLabel: 'Sort',
+  filtersLabel: 'Filter and sort',
+  filterFolderType: 'Folder type',
+  filterTags: 'Tags',
+  filterShortcuts: 'Search shortcuts',
+  resetFilters: 'Reset filters',
   sortRelevance: 'Best match',
   sortDueSoon: 'Due / expiring soonest',
   sortAmountDesc: 'Highest unpaid (ETB)',
@@ -412,8 +422,8 @@ const en: Translations = {
     note: 'Matched note',
   },
   actionBannerTitle: (n) => (n === 1 ? '1 alert needs attention' : `${n} alerts need attention`),
-  actionBannerSub: (etb) => `Upcoming unpaid (30d): ${etb}`,
-  actionBannerCta: 'View alerts',
+  actionBannerSub: (etb) => `${etb} due in 30 days`,
+  actionBannerCta: 'View',
   copy: 'Copy',
   copied: 'Copied',
   copiedText: 'Copied to clipboard',
@@ -679,7 +689,7 @@ const am: Translations = {
   navFolder: 'ማህደር',
   navAlerts: 'ማንቂያዎች',
   navSettings: 'ቅንብሮች',
-  searchPlaceholder: 'ስም፣ ቁጥር፣ ሊብሬ፣ status:unpaid፣ year:2019…',
+  searchPlaceholder: 'ሰነድ ይፈልጉ…',
   queryHint: 'ምሳሌ፡ status:unpaid · has:file · year:2019',
   allCategories: 'ሁሉም',
   addDocument: 'ሰነድ ጨምር',
@@ -690,7 +700,7 @@ const am: Translations = {
   sampleBadge: 'ምሳሌ',
   fileCountSingle: '1 ፋይል',
   fileCountPlural: (n) => `${n} ፋይሎች`,
-  clearSampleBanner: 'የምሳሌ ካርዶችን እየተመለከቱ ነው። እውነተኛ መረጃ አይደሉም።',
+  clearSampleBanner: 'እነዚህ ምሳሌዎች ናቸው።',
   clearSampleAction: 'ምሳሌዎችን አጥፋ',
   emptyTitle: 'ማህደርዎ ባዶ ነው',
   emptyBody: 'መታወቂያ ቅጂ፣ ባንክ፣ ኪራይ፣ ቢሎች፣ ፎቶና PDF እዚህ ተመሥጥረው ያስቀምጡ።',
@@ -705,6 +715,11 @@ const am: Translations = {
   qvFiles: 'ፋይል ያላቸው',
   qvPinned: 'የተሰኩ',
   sortLabel: 'አደራደር',
+  filtersLabel: 'አጣራ እና ደርድር',
+  filterFolderType: 'የማህደር ዓይነት',
+  filterTags: 'መለያዎች',
+  filterShortcuts: 'የፍለጋ አቋራጮች',
+  resetFilters: 'ማጣሪያዎችን አጥፋ',
   sortRelevance: 'ተዛማጅነት',
   sortDueSoon: 'ቅድሚያ የሚያስፈልጋቸው',
   sortAmountDesc: 'ከፍተኛ ክፍያ (ብር)',
@@ -721,7 +736,7 @@ const am: Translations = {
   },
   actionBannerTitle: (n) => (n === 1 ? '1 ማንቂያ ትኩረት ይፈልጋል' : `${n} ማንቂያዎች ትኩረት ይፈልጋሉ`),
   actionBannerSub: (etb) => `በ30 ቀናት ውስጥ የሚከፈል፡ ${etb}`,
-  actionBannerCta: 'ማንቂያዎችን እይ',
+  actionBannerCta: 'እይ',
   copy: 'ቅዳ',
   copied: 'ተቀድቷል',
   copiedText: 'ቁጥሩ ተቀድቷል',

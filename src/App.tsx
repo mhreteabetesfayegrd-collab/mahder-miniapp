@@ -1,4 +1,4 @@
-import { BellRing, FolderPlus, Plus, Search, ShieldCheck, X } from 'lucide-react';
+import { BellRing, FolderPlus, Plus, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_UI_PREFS,
@@ -89,6 +89,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('folder');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<DocumentCategory | 'all'>('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [quickView, setQuickView] = useState<QuickViewFilter>('all');
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sortOption, setSortOption] = useState<SortOption>('relevance');
@@ -565,6 +566,22 @@ export function App() {
 
   const hasSamples = useMemo(() => documents.some((d) => d.isSample), [documents]);
 
+  // Each screen opens at its top; going back to the list returns to where you were
+  const folderScroll = useRef(0);
+  const screenKey = selectedDocId ?? activeTab;
+  useEffect(() => {
+    if (screenKey !== 'folder') {
+      window.scrollTo(0, 0);
+      return;
+    }
+    window.scrollTo(0, folderScroll.current);
+    const remember = () => {
+      folderScroll.current = window.scrollY;
+    };
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, [screenKey]);
+
   if (storageFailed) {
     return (
       <div className="app-backdrop">
@@ -654,6 +671,9 @@ export function App() {
     );
   }
 
+  const activeFilterCount =
+    (categoryFilter !== 'all' ? 1 : 0) + (tagFilter ? 1 : 0) + (sortOption !== 'relevance' ? 1 : 0);
+
   const quickViewChips: Array<{ id: QuickViewFilter; label: string }> = [
     { id: 'all', label: t.qvAll },
     { id: 'action', label: t.qvAction },
@@ -702,11 +722,6 @@ export function App() {
 
           {activeTab === 'folder' && !selectedDoc && (
             <>
-              <div className="independent-strip" id="home-independent-notice">
-                <ShieldCheck size={15} />
-                <span>{t.independentShort}</span>
-              </div>
-
               {alertSummary.totalActionCount > 0 && (
                 <div className="action-banner" id="home-action-banner">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -735,118 +750,160 @@ export function App() {
                 </div>
               )}
 
-              <div className="search-box">
-                <Search size={18} className="search-icon" aria-hidden="true" />
-                <input
-                  id="search-documents"
-                  type="search"
-                  className="search-input"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  aria-label={t.searchPlaceholder}
-                />
-                {searchQuery && (
-                  <button
-                    id="btn-clear-search"
-                    type="button"
-                    className="search-clear"
-                    onClick={() => setSearchQuery('')}
-                    aria-label={t.clearSearch}
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-
-              <div className="query-hint-row">
-                {['status:unpaid', 'has:file', `year:${isoToEthiopian(getTodayIso())?.year ?? 2019}`].map((token) => (
-                  <button
-                    key={token}
-                    type="button"
-                    className="query-shortcut-btn"
-                    onClick={() =>
-                      setSearchQuery((prev) =>
-                        prev.includes(token) ? prev : `${prev ? `${prev} ` : ''}${token}`,
-                      )
-                    }
-                  >
-                    {token}
-                  </button>
-                ))}
-                <select
-                  id="sort-documents"
-                  className="sort-select"
-                  style={{ marginLeft: 'auto' }}
-                  aria-label={t.sortLabel}
-                  value={sortOption}
-                  onChange={(e) => setSortOption(e.target.value as SortOption)}
-                >
-                  <option value="relevance">{t.sortRelevance}</option>
-                  <option value="due_soon">{t.sortDueSoon}</option>
-                  <option value="amount_desc">{t.sortAmountDesc}</option>
-                  <option value="updated_desc">{t.sortUpdatedDesc}</option>
-                  <option value="title_asc">{t.sortTitleAsc}</option>
-                </select>
-              </div>
-
-              {/* Quick View Filter Chips */}
-              <div className="chip-row" role="tablist" aria-label="Quick views">
-                {quickViewChips.map((chip) => (
-                  <button
-                    key={chip.id}
-                    id={`qv-${chip.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={quickView === chip.id}
-                    className={`filter-chip ${quickView === chip.id ? 'active' : ''}`}
-                    onClick={() => setQuickView(chip.id)}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Category Chips */}
-              <div className="chip-row" role="tablist" aria-label="Document categories">
-                <button
-                  id="filter-all"
-                  type="button"
-                  role="tab"
-                  aria-selected={categoryFilter === 'all'}
-                  className={`filter-chip ${categoryFilter === 'all' ? 'active' : ''}`}
-                  onClick={() => setCategoryFilter('all')}
-                >
-                  {t.allCategories}
-                </button>
-                {DOCUMENT_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.category}
-                    id={`filter-${tpl.category}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={categoryFilter === tpl.category}
-                    className={`filter-chip ${categoryFilter === tpl.category ? 'active' : ''}`}
-                    onClick={() => setCategoryFilter(tpl.category)}
-                  >
-                    {uiPrefs.language === 'am' ? tpl.nameAm : tpl.nameEn}
-                  </button>
-                ))}
-              </div>
-
-              {allTags.length > 0 && (
-                <div className="tag-row" style={{ marginTop: -4 }}>
-                  {allTags.map((tg) => (
+              {documents.length > 0 && (
+                <>
+                  <div className="search-row">
+                    <div className="search-box">
+                      <Search size={18} className="search-icon" aria-hidden="true" />
+                      <input
+                        id="search-documents"
+                        type="search"
+                        className="search-input"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={t.searchPlaceholder}
+                        aria-label={t.searchPlaceholder}
+                      />
+                      {searchQuery && (
+                        <button
+                          id="btn-clear-search"
+                          type="button"
+                          className="search-clear"
+                          onClick={() => setSearchQuery('')}
+                          aria-label={t.clearSearch}
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
+                    </div>
                     <button
-                      key={tg}
+                      id="btn-toggle-filters"
                       type="button"
-                      className={`tag-chip-btn ${tagFilter === tg ? 'active' : ''}`}
-                      onClick={() => setTagFilter((prev) => (prev === tg ? null : tg))}
+                      className={`filter-toggle ${filtersOpen || activeFilterCount > 0 ? 'active' : ''}`}
+                      aria-expanded={filtersOpen}
+                      aria-label={t.filtersLabel}
+                      title={t.filtersLabel}
+                      onClick={() => setFiltersOpen((open) => !open)}
                     >
-                      #{tg}
+                      <SlidersHorizontal size={19} />
+                      {activeFilterCount > 0 && <span className="filter-count">{activeFilterCount}</span>}
                     </button>
-                  ))}
-                </div>
+                  </div>
+
+                  {filtersOpen && (
+                    <div className="filter-panel" id="filter-panel">
+                      <div className="filter-panel-row">
+                        <label className="section-heading" htmlFor="sort-documents">{t.sortLabel}</label>
+                        <select
+                          id="sort-documents"
+                          className="sort-select"
+                          aria-label={t.sortLabel}
+                          value={sortOption}
+                          onChange={(e) => setSortOption(e.target.value as SortOption)}
+                        >
+                          <option value="relevance">{t.sortRelevance}</option>
+                          <option value="due_soon">{t.sortDueSoon}</option>
+                          <option value="amount_desc">{t.sortAmountDesc}</option>
+                          <option value="updated_desc">{t.sortUpdatedDesc}</option>
+                          <option value="title_asc">{t.sortTitleAsc}</option>
+                        </select>
+                      </div>
+                      <h2 className="section-heading">{t.filterFolderType}</h2>
+                      <div className="chip-wrap" role="tablist" aria-label="Document categories">
+                        <button
+                          id="filter-all"
+                          type="button"
+                          role="tab"
+                          aria-selected={categoryFilter === 'all'}
+                          className={`filter-chip ${categoryFilter === 'all' ? 'active' : ''}`}
+                          onClick={() => setCategoryFilter('all')}
+                        >
+                          {t.allCategories}
+                        </button>
+                        {DOCUMENT_TEMPLATES.filter(
+                          (tpl) =>
+                            tpl.category === categoryFilter ||
+                            documents.some((d) => d.category === tpl.category),
+                        ).map((tpl) => (
+                          <button
+                            key={tpl.category}
+                            id={`filter-${tpl.category}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={categoryFilter === tpl.category}
+                            className={`filter-chip ${categoryFilter === tpl.category ? 'active' : ''}`}
+                            onClick={() => setCategoryFilter(tpl.category)}
+                          >
+                            {uiPrefs.language === 'am' ? tpl.nameAm : tpl.nameEn}
+                          </button>
+                        ))}
+                      </div>
+                      {allTags.length > 0 && <h2 className="section-heading">{t.filterTags}</h2>}
+                      {allTags.length > 0 && (
+                        <div className="tag-row">
+                          {allTags.map((tg) => (
+                            <button
+                              key={tg}
+                              type="button"
+                              className={`tag-chip-btn ${tagFilter === tg ? 'active' : ''}`}
+                              onClick={() => setTagFilter((prev) => (prev === tg ? null : tg))}
+                            >
+                              #{tg}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <h2 className="section-heading">{t.filterShortcuts}</h2>
+                      <div className="query-hint-row">
+                        {['status:unpaid', 'has:file', `year:${isoToEthiopian(getTodayIso())?.year ?? 2019}`].map((token) => (
+                          <button
+                            key={token}
+                            type="button"
+                            className="query-shortcut-btn"
+                            onClick={() =>
+                              setSearchQuery((prev) =>
+                                prev.includes(token) ? prev : `${prev ? `${prev} ` : ''}${token}`,
+                              )
+                            }
+                          >
+                            {token}
+                          </button>
+                        ))}
+                      </div>
+                      {activeFilterCount > 0 && (
+                        <button
+                          id="btn-reset-filters"
+                          type="button"
+                          className="text-btn accent"
+                          onClick={() => {
+                            setCategoryFilter('all');
+                            setTagFilter(null);
+                            setSortOption('relevance');
+                          }}
+                        >
+                          {t.resetFilters}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Quick View Filter Chips */}
+                  <div className="chip-row" role="tablist" aria-label="Quick views">
+                    {quickViewChips.map((chip) => (
+                      <button
+                        key={chip.id}
+                        id={`qv-${chip.id}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={quickView === chip.id}
+                        className={`filter-chip ${quickView === chip.id ? 'active' : ''}`}
+                        onClick={() => setQuickView(chip.id)}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
 
               {hasSamples && (
@@ -946,6 +1003,11 @@ export function App() {
                   )}
                 </>
               )}
+
+              <div className="independent-strip" id="home-independent-notice">
+                <ShieldCheck size={15} />
+                <span>{t.independentShort}</span>
+              </div>
             </>
           )}
 
@@ -992,7 +1054,7 @@ export function App() {
           )}
         </main>
 
-        {activeTab === 'folder' && !selectedDoc && (
+        {activeTab === 'folder' && !selectedDoc && documents.length > 0 && (
           <button
             id="btn-fab-add"
             type="button"
@@ -1000,8 +1062,7 @@ export function App() {
             onClick={() => setTemplatePickerOpen(true)}
             aria-label={t.addDocument}
           >
-            <Plus size={19} strokeWidth={2.4} />
-            <span>{t.addDocument}</span>
+            <Plus size={25} strokeWidth={2.2} />
           </button>
         )}
 

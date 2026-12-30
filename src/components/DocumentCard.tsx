@@ -102,7 +102,6 @@ export function DocumentCard({
 
           <div className="badge-row">
             {matchReason && <span className="meta-badge match">{t.matchLabel[matchReason]}</span>}
-            {doc.isSample && <span className="meta-badge sample">{t.sampleBadge}</span>}
             {nextPayment && (
               <span
                 className={`meta-badge ${
@@ -126,17 +125,12 @@ export function DocumentCard({
                 {fileCount === 1 ? t.fileCountSingle : t.fileCountPlural(fileCount)}
               </span>
             )}
+            {doc.tags.slice(0, 3).map((tag) => (
+              <span key={tag} className="tag-chip-mini">
+                #{tag}
+              </span>
+            ))}
           </div>
-
-          {doc.tags.length > 0 && (
-            <div className="tag-row">
-              {doc.tags.slice(0, 4).map((tag) => (
-                <span key={tag} className="tag-chip-mini">
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       </button>
 
