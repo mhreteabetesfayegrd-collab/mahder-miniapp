@@ -1,8 +1,8 @@
 :root,
 [data-theme='light'] {
-  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
-  --font-ethiopic: 'Noto Sans Ethiopic', 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans Ethiopic Variable', system-ui, -apple-system, sans-serif;
+  --font-ethiopic: 'Noto Sans Ethiopic Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Warm Parchment & Ethiopian Juniper-Teal Palette */
   --bg-page: #efeae0;

@@ -1,5 +1,8 @@
-import { CreditCard, Download, Lock, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { Copy, CreditCard, Download, Lock, Share2, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
+import { allowBriefHide, cancelBriefHide } from '../lib/lockGuard';
+import { canShareFile, downloadFile, shareFile } from '../lib/saveFile';
+import { copyToClipboard } from '../lib/telegram';
 import type {
   BackupPayload,
   EncryptedBackupEnvelope,
@@ -8,7 +11,6 @@ import type {
   VaultHeader,
 } from '../types/document';
 import type { Translations } from '../lib/i18n';
-import { downloadTextFile } from '../lib/calendarExport';
 import {
   base64ToBytes,
   bytesToBase64,
@@ -65,6 +67,9 @@ export function SettingsView({
   const [replaceOnImport, setReplaceOnImport] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [exported, setExported] = useState<{ file: File; text: string; missing: string[] } | null>(
+    null,
+  );
   const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const hasSamples = documents.some((d) => d.isSample);
@@ -76,6 +81,7 @@ export function SettingsView({
     setConfirmPass('');
     setImportFileText(null);
     setImportFileName('');
+    setExported(null);
     setBackupError(null);
     setBackupBusy(false);
   };
@@ -93,8 +99,12 @@ export function SettingsView({
     setBackupBusy(true);
     setBackupError(null);
     try {
-      const fileIds = documents.flatMap((d) => (d.attachments ?? []).map((a) => a.id));
-      const rawFiles = await loadAllDecryptedFiles(ownerScope, dek, fileIds);
+      const allFiles = documents.flatMap((d) => d.attachments);
+      const rawFiles = await loadAllDecryptedFiles(
+        ownerScope,
+        dek,
+        allFiles.map((a) => a.id),
+      );
       const encodedFiles: Record<string, string> = {};
       for (const [id, bytes] of Object.entries(rawFiles)) {
         encodedFiles[id] = bytesToBase64(bytes);
@@ -110,15 +120,16 @@ export function SettingsView({
       };
       const encrypted = await encryptBackup(payload, passphrase);
       const stamp = new Date().toISOString().slice(0, 10);
-      downloadTextFile(
-        `mahder-backup-${stamp}.mahder.enc`,
-        JSON.stringify(encrypted, null, 2),
-        'application/json',
-      );
-      resetBackupModal();
-      onNotify(t.backupExportSuccess);
+      const text = JSON.stringify(encrypted);
+      setPassphrase('');
+      setConfirmPass('');
+      setExported({
+        file: new File([text], `mahder-backup-${stamp}.mahder.enc.txt`, { type: 'text/plain' }),
+        text,
+        missing: allFiles.filter((a) => !rawFiles[a.id]).map((a) => a.name),
+      });
     } catch {
-      setBackupError(t.backupImportError);
+      setBackupError(t.saveFailed);
     } finally {
       setBackupBusy(false);
     }
@@ -133,7 +144,7 @@ export function SettingsView({
     setBackupBusy(true);
     setBackupError(null);
     try {
-      const parsed = JSON.parse(importFileText) as EncryptedBackupEnvelope;
+      const parsed = JSON.parse(importFileText.replace(/\s+/g, '')) as EncryptedBackupEnvelope;
       const decrypted = await decryptBackup(parsed, passphrase);
       const decodedFiles: Record<string, Uint8Array> = {};
       for (const [id, b64] of Object.entries(decrypted.files ?? {})) {
@@ -434,6 +445,15 @@ export function SettingsView({
           {t.independentBody}
         </p>
         <p className="field-hint">{t.versionLabel}</p>
+        <a
+          className="text-btn accent"
+          style={{ alignSelf: 'flex-start' }}
+          href="https://github.com/mhreteabetesfayegrd-collab/mahder-miniapp"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t.sourceCodeLink}
+        </a>
       </div>
 
       {backupModal && (
@@ -450,6 +470,7 @@ export function SettingsView({
             <form
               className="sheet-body"
               onSubmit={backupModal === 'export' ? handleExport : handleImport}
+              style={exported ? { display: 'none' } : undefined}
             >
               {backupModal === 'import' && (
                 <div className="field-group">
@@ -460,15 +481,26 @@ export function SettingsView({
                   <input
                     id="backup-file-input"
                     type="file"
-                    accept=".enc,.mahder,.json"
                     className="sr-only-input"
+                    onClick={() => allowBriefHide()}
                     onChange={(e) => {
+                      cancelBriefHide();
                       const file = e.target.files?.[0];
                       if (!file) return;
                       setImportFileName(file.name);
                       void file.text().then(setImportFileText);
                     }}
                   />
+                  {!importFileName && (
+                    <textarea
+                      id="backup-paste-input"
+                      className="text-area"
+                      aria-label={t.pasteBackupLabel}
+                      placeholder={t.pasteBackupLabel}
+                      value={importFileText ?? ''}
+                      onChange={(e) => setImportFileText(e.target.value || null)}
+                    />
+                  )}
                 </div>
               )}
 
@@ -521,6 +553,57 @@ export function SettingsView({
                 {backupModal === 'export' ? t.exportBackupBtn : t.importBackupBtn}
               </button>
             </form>
+            {exported && (
+              <div className="sheet-body form-stack" id="backup-ready">
+                <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
+                  {t.backupReady}
+                </p>
+                {exported.missing.length > 0 && (
+                  <p className="field-error">
+                    {t.fileUnavailable}: {exported.missing.join(', ')}
+                  </p>
+                )}
+                <button
+                  id="btn-backup-save-file"
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  onClick={() => downloadFile(exported.file)}
+                >
+                  <Download size={17} />
+                  <span>{t.saveFileBtn}</span>
+                </button>
+                {canShareFile(exported.file) && (
+                  <button
+                    id="btn-backup-share-file"
+                    type="button"
+                    className="btn btn-secondary btn-full"
+                    onClick={() => void shareFile(exported.file)}
+                  >
+                    <Share2 size={17} />
+                    <span>{t.shareFileBtn}</span>
+                  </button>
+                )}
+                {/* Phone clipboards fail on very large text, so only offer this for small backups */}
+                {exported.text.length < 500_000 && (
+                  <>
+                    <p className="field-hint">{t.backupCopyHint}</p>
+                    <button
+                      id="btn-backup-copy-text"
+                      type="button"
+                      className="btn btn-secondary btn-full"
+                      onClick={() =>
+                        void copyToClipboard(exported.text).then((ok) =>
+                          onNotify(ok ? t.copiedText : t.copyFailed),
+                        )
+                      }
+                    >
+                      <Copy size={17} />
+                      <span>{t.copyAsTextBtn}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

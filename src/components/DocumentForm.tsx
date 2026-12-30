@@ -12,6 +12,7 @@ import type {
   PaymentRecurrence,
 } from '../types/document';
 import type { Translations } from '../lib/i18n';
+import { allowBriefHide, cancelBriefHide } from '../lib/lockGuard';
 import { getTodayIso } from '../lib/ethiopianCalendar';
 import { formatBytes, prepareAttachmentFile } from '../lib/imageUtils';
 import { DOCUMENT_TEMPLATES, getTemplate } from '../lib/templates';
@@ -33,7 +34,7 @@ interface DocumentFormProps {
     doc: MahderDocument,
     stagedFiles: StagedAttachment[],
     removedFileIds: string[],
-  ) => void;
+  ) => Promise<void>;
   onClose: () => void;
 }
 
@@ -89,6 +90,7 @@ export function DocumentForm({
   const [stagedFiles, setStagedFiles] = useState<StagedAttachment[]>([]);
   const [removedFileIds, setRemovedFileIds] = useState<string[]>([]);
   const [processingFile, setProcessingFile] = useState<boolean>(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const currentTpl = getTemplate(category);
@@ -98,6 +100,10 @@ export function DocumentForm({
     setCategory(next);
     if (mode === 'create') {
       const nextTpl = getTemplate(next);
+      // Follow the new category unless the user already typed their own title
+      if (title === currentTpl.defaultTitleAm || title === currentTpl.defaultTitleEn) {
+        setTitle(language === 'am' ? nextTpl.defaultTitleAm : nextTpl.defaultTitleEn);
+      }
       setPrimaryNumberLabel(language === 'am' ? nextTpl.numberLabelAm : nextTpl.numberLabelEn);
     }
   };
@@ -112,6 +118,7 @@ export function DocumentForm({
   };
 
   const handleFileUpload = async (label: AttachmentMeta['label'], file?: File) => {
+    cancelBriefHide();
     if (!file) return;
     setProcessingFile(true);
     setError(null);
@@ -189,8 +196,9 @@ export function DocumentForm({
     setCustomFields((prev) => prev.filter((f) => f.id !== id));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setError(t.titleRequiredError);
@@ -200,9 +208,19 @@ export function DocumentForm({
     const cleanedFields = customFields.filter(
       (f) => f.label.trim().length > 0 || f.value.trim().length > 0,
     );
+    // Ignore untouched blank bills, but never silently drop a half-filled one
     const cleanedPayments = payments
-      .filter((p) => p.title.trim().length > 0 && p.amount > 0 && p.dueDateIso)
-      .map((p) => ({ ...p, title: p.title.trim() }));
+      .map((p) => ({ ...p, title: p.title.trim() }))
+      .filter((p) => p.title.length > 0 || p.amount !== 0);
+    if (cleanedPayments.some((p) => p.title.length === 0 || !(p.amount > 0))) {
+      setError(t.billIncomplete);
+      return;
+    }
+    const pendingTag = tagDraft.trim().replace(/^#/, '');
+    const allTags =
+      pendingTag && !tags.some((tg) => tg.toLowerCase() === pendingTag.toLowerCase())
+        ? [...tags, pendingTag]
+        : tags;
 
     const saved: MahderDocument = {
       id: existingDoc?.id ?? makeId('doc'),
@@ -217,7 +235,7 @@ export function DocumentForm({
       issueDateIso,
       expiryDateIso,
       expiryRemindDays: expiryDateIso ? expiryRemindDays : undefined,
-      tags,
+      tags: allTags,
       notes: notes.trim(),
       customFields: cleanedFields,
       payments: cleanedPayments,
@@ -227,7 +245,12 @@ export function DocumentForm({
       createdAt: existingDoc?.createdAt ?? now,
       updatedAt: now,
     };
-    onSave(saved, stagedFiles, removedFileIds);
+    setSaving(true);
+    try {
+      await onSave(saved, stagedFiles, removedFileIds);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -493,7 +516,7 @@ export function DocumentForm({
                     defaultCalendar={primaryCalendar}
                     t={t}
                     onChange={(iso) => {
-                      if (iso) updatePayment(pay.id, { dueDateIso: iso });
+                      if (iso) updatePayment(pay.id, { dueDateIso: iso, dueDayAnchor: undefined });
                     }}
                   />
 
@@ -565,6 +588,7 @@ export function DocumentForm({
                         type="file"
                         accept="image/*"
                         className="sr-only-input"
+                        onClick={() => allowBriefHide()}
                         onChange={(e) => {
                           void handleFileUpload(slot, e.target.files?.[0]);
                           e.target.value = '';
@@ -629,6 +653,7 @@ export function DocumentForm({
                 type="file"
                 accept="image/*,application/pdf,.pdf"
                 className="sr-only-input"
+                onClick={() => allowBriefHide()}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
@@ -725,7 +750,7 @@ export function DocumentForm({
                 type="submit"
                 className="btn btn-primary"
                 style={{ flex: 1.6 }}
-                disabled={processingFile}
+                disabled={processingFile || saving}
               >
                 {t.save}
               </button>

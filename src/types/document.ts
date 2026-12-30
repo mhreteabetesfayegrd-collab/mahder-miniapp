@@ -41,6 +41,8 @@ export interface PaymentObligation {
   amount: number;
   currency: PaymentCurrency;
   dueDateIso: string;
+  /** Original day of month, so a bill due on the 31st returns to the 31st after February. */
+  dueDayAnchor?: number;
   recurrence: PaymentRecurrence;
   status: 'unpaid' | 'paid';
   remindDaysBefore: number;

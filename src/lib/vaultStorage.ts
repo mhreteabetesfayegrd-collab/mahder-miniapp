@@ -56,7 +56,17 @@ function openVaultDb(ownerScope: string): Promise<IDBDatabase> {
         db.createObjectStore(STORE_FILES, { keyPath: 'id' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // iOS can drop the connection in the background; reopen on next use instead of failing forever.
+      const forget = () => dbCache.delete(ownerScope);
+      db.onclose = forget;
+      db.onversionchange = () => {
+        db.close();
+        forget();
+      };
+      resolve(db);
+    };
     req.onerror = () => {
       dbCache.delete(ownerScope);
       reject(req.error ?? new Error('Failed to open encrypted vault database.'));
@@ -64,6 +74,7 @@ function openVaultDb(ownerScope: string): Promise<IDBDatabase> {
   });
 
   dbCache.set(ownerScope, promise);
+  promise.catch(() => dbCache.delete(ownerScope));
   return promise;
 }
 
@@ -103,6 +114,7 @@ export async function saveVaultHeader(ownerScope: string, header: VaultHeader): 
     tx.objectStore(STORE_META).put(loadUiPrefs(), KEY_UI_PREFS);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Storage transaction aborted.'));
   });
 }
 
@@ -134,10 +146,11 @@ export function resetFailedUnlock(header: VaultHeader): VaultHeader {
   };
 }
 
+/** Damaged records are skipped and counted, so one bad record never blocks the whole vault. */
 export async function loadAllDecryptedDocuments(
   ownerScope: string,
   dek: CryptoKey,
-): Promise<MahderDocument[]> {
+): Promise<{ documents: MahderDocument[]; damagedCount: number }> {
   const db = await openVaultDb(ownerScope);
   const envelopes = await new Promise<EncryptedRecordEnvelope[]>((resolve, reject) => {
     const tx = db.transaction(STORE_DOCS, 'readonly');
@@ -145,84 +158,57 @@ export async function loadAllDecryptedDocuments(
     req.onsuccess = () => resolve((req.result as EncryptedRecordEnvelope[]) ?? []);
     req.onerror = () => reject(req.error);
   });
-  const results: MahderDocument[] = [];
+  const documents: MahderDocument[] = [];
+  let damagedCount = 0;
   for (const env of envelopes) {
-    results.push(await decryptDocument(dek, env));
-  }
-  return results;
-}
-
-export async function saveEncryptedDocument(
-  ownerScope: string,
-  dek: CryptoKey,
-  doc: MahderDocument,
-): Promise<void> {
-  const envelope = await encryptDocument(dek, doc);
-  const db = await openVaultDb(ownerScope);
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_DOCS, 'readwrite');
-    tx.objectStore(STORE_DOCS).put(envelope);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-export async function deleteEncryptedDocument(
-  ownerScope: string,
-  docId: string,
-  attachmentIds: string[] = [],
-): Promise<void> {
-  const db = await openVaultDb(ownerScope);
-  await new Promise<void>((resolve, reject) => {
-    const stores = attachmentIds.length > 0 ? [STORE_DOCS, STORE_FILES] : [STORE_DOCS];
-    const tx = db.transaction(stores, 'readwrite');
-    tx.objectStore(STORE_DOCS).delete(docId);
-    if (attachmentIds.length > 0) {
-      const fileStore = tx.objectStore(STORE_FILES);
-      for (const fileId of attachmentIds) {
-        fileStore.delete(fileId);
-      }
+    try {
+      documents.push(await decryptDocument(dek, env));
+    } catch {
+      damagedCount++;
     }
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  }
+  return { documents, damagedCount };
 }
 
-export async function replaceAllEncryptedDocuments(
+export interface VaultChange {
+  putDocs?: MahderDocument[];
+  putFiles?: Record<string, Uint8Array>;
+  deleteDocIds?: string[];
+  deleteFileIds?: string[];
+  /** Erase every paper and file first (restore with "replace"). */
+  clearFirst?: boolean;
+}
+
+/** Encrypts and applies a change in one transaction: either all of it is stored, or none. */
+export async function applyVaultChange(
   ownerScope: string,
   dek: CryptoKey,
-  docs: MahderDocument[],
+  change: VaultChange,
 ): Promise<void> {
-  const envelopes: EncryptedRecordEnvelope[] = [];
-  for (const doc of docs) {
-    envelopes.push(await encryptDocument(dek, doc));
+  const docEnvelopes: EncryptedRecordEnvelope[] = [];
+  for (const doc of change.putDocs ?? []) {
+    docEnvelopes.push(await encryptDocument(dek, doc));
+  }
+  const fileEnvelopes: EncryptedFileEnvelope[] = [];
+  for (const [id, bytes] of Object.entries(change.putFiles ?? {})) {
+    fileEnvelopes.push(await encryptFileBytes(dek, id, bytes));
   }
   const db = await openVaultDb(ownerScope);
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_DOCS, 'readwrite');
-    const store = tx.objectStore(STORE_DOCS);
-    store.clear();
-    for (const env of envelopes) {
-      store.put(env);
+    const tx = db.transaction([STORE_DOCS, STORE_FILES], 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Storage transaction aborted.'));
+    const docs = tx.objectStore(STORE_DOCS);
+    const files = tx.objectStore(STORE_FILES);
+    if (change.clearFirst) {
+      docs.clear();
+      files.clear();
     }
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-export async function saveEncryptedFile(
-  ownerScope: string,
-  dek: CryptoKey,
-  fileId: string,
-  bytes: Uint8Array,
-): Promise<void> {
-  const envelope = await encryptFileBytes(dek, fileId, bytes);
-  const db = await openVaultDb(ownerScope);
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_FILES, 'readwrite');
-    tx.objectStore(STORE_FILES).put(envelope);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    change.deleteDocIds?.forEach((id) => docs.delete(id));
+    change.deleteFileIds?.forEach((id) => files.delete(id));
+    docEnvelopes.forEach((env) => docs.put(env));
+    fileEnvelopes.forEach((env) => files.put(env));
   });
 }
 
@@ -249,38 +235,27 @@ export async function loadAllDecryptedFiles(
 ): Promise<Record<string, Uint8Array>> {
   const out: Record<string, Uint8Array> = {};
   for (const id of fileIds) {
-    const bytes = await loadDecryptedFile(ownerScope, dek, id);
-    if (bytes) {
-      out[id] = bytes;
+    try {
+      const bytes = await loadDecryptedFile(ownerScope, dek, id);
+      if (bytes) out[id] = bytes;
+    } catch {
+      // A damaged file is left out; callers compare against fileIds to report it.
     }
   }
   return out;
 }
 
-export async function deleteEncryptedFile(ownerScope: string, fileId: string): Promise<void> {
+export async function wipeVault(ownerScope: string): Promise<void> {
   const db = await openVaultDb(ownerScope);
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_FILES, 'readwrite');
-    tx.objectStore(STORE_FILES).delete(fileId);
+    const tx = db.transaction([STORE_META, STORE_DOCS, STORE_FILES], 'readwrite');
+    tx.objectStore(STORE_META).clear();
+    tx.objectStore(STORE_DOCS).clear();
+    tx.objectStore(STORE_FILES).clear();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Storage transaction aborted.'));
   });
-}
-
-export async function wipeVault(ownerScope: string): Promise<void> {
-  try {
-    const db = await openVaultDb(ownerScope);
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_META, STORE_DOCS, STORE_FILES], 'readwrite');
-      tx.objectStore(STORE_META).clear();
-      tx.objectStore(STORE_DOCS).clear();
-      tx.objectStore(STORE_FILES).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } catch {
-    // ignore if already empty
-  }
   try {
     // Clean any legacy v1 plaintext keys if present from earlier sessions
     localStorage.removeItem('mahder_vault_v1_docs');

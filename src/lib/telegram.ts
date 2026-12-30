@@ -82,9 +82,24 @@ export function initTelegram(): () => void {
   }
 }
 
+/**
+ * Reads the user straight from the launch URL. Needed when telegram.org is blocked and the
+ * SDK script never loads: without it the app would open a different, empty vault.
+ */
+export function parseLaunchUser(hash: string): TelegramUser | null {
+  try {
+    const initData = new URLSearchParams(hash.replace(/^#/, '')).get('tgWebAppData');
+    const user = initData && new URLSearchParams(initData).get('user');
+    if (!user) return null;
+    const parsed = JSON.parse(user) as TelegramUser;
+    return typeof parsed.id === 'number' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getTelegramUser(): TelegramUser | null {
-  const wa = getWebApp();
-  return wa?.initDataUnsafe?.user ?? null;
+  return getWebApp()?.initDataUnsafe?.user ?? parseLaunchUser(window.location.hash);
 }
 
 export function getTelegramUserId(): number | null {

@@ -49,7 +49,7 @@ export function getPaymentDaysRemaining(
 
 function classifyUrgency(days: number, leadDays: number): AlertUrgency {
   if (days < 0) return 'overdue';
-  if (days <= Math.max(7, leadDays)) return 'urgent';
+  if (days <= leadDays) return 'urgent';
   if (days <= 90) return 'soon';
   return 'later';
 }
@@ -131,27 +131,31 @@ export function computeAlertSummary(alerts: AlertItem[]): AlertSummary {
   };
 }
 
-function addMonthsClamped(iso: string, monthsToAdd: number): string {
+function addMonthsClamped(iso: string, monthsToAdd: number, anchorDay?: number): string {
   const g = parseIsoDate(iso);
   if (!g) return iso;
   const totalMonths = g.year * 12 + (g.month - 1) + monthsToAdd;
   const nextYear = Math.floor(totalMonths / 12);
   const nextMonth = (totalMonths % 12) + 1;
   const daysInNextMonth = new Date(Date.UTC(nextYear, nextMonth, 0)).getUTCDate();
-  const nextDay = Math.min(g.day, daysInNextMonth);
+  const nextDay = Math.min(anchorDay ?? g.day, daysInNextMonth);
   return formatIsoDate({ year: nextYear, month: nextMonth, day: nextDay });
 }
 
-export function advanceRecurrenceDate(iso: string, recurrence: PaymentRecurrence): string {
+export function advanceRecurrenceDate(
+  iso: string,
+  recurrence: PaymentRecurrence,
+  anchorDay?: number,
+): string {
   switch (recurrence) {
     case 'monthly':
-      return addMonthsClamped(iso, 1);
+      return addMonthsClamped(iso, 1, anchorDay);
     case 'quarterly':
-      return addMonthsClamped(iso, 3);
+      return addMonthsClamped(iso, 3, anchorDay);
     case 'semiannual':
-      return addMonthsClamped(iso, 6);
+      return addMonthsClamped(iso, 6, anchorDay);
     case 'yearly':
-      return addMonthsClamped(iso, 12);
+      return addMonthsClamped(iso, 12, anchorDay);
     case 'one_time':
     default:
       return iso;
@@ -184,10 +188,12 @@ export function markObligationPaid(
     };
   }
 
+  const dueDayAnchor = obligation.dueDayAnchor ?? parseIsoDate(obligation.dueDateIso)?.day;
   return {
     ...obligation,
     status: 'unpaid',
-    dueDateIso: advanceRecurrenceDate(obligation.dueDateIso, obligation.recurrence),
+    dueDayAnchor,
+    dueDateIso: advanceRecurrenceDate(obligation.dueDateIso, obligation.recurrence, dueDayAnchor),
     paidAtIso,
     receiptRef: entry.receiptRef,
     history: nextHistory,

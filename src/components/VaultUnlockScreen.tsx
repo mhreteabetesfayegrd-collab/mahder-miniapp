@@ -1,5 +1,5 @@
 import { Delete, KeyRound, Lock } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { PasscodeKind, VaultHeader } from '../types/document';
 import type { Translations } from '../lib/i18n';
 import {
@@ -91,6 +91,20 @@ export function VaultUnlockScreen({
       void attemptUnlock(next);
     }
   };
+
+  // Physical keyboards (Telegram Desktop / Web)
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (/^[0-9]$/.test(e.key)) pressDigit(e.key);
+    else if (e.key === 'Backspace') setPinDigits((prev) => prev.slice(0, -1));
+  });
+  const keypadActive = mode === 'unlock' && subMode === 'main' && header.passcodeKind === 'pin6';
+  useEffect(() => {
+    if (!keypadActive) return;
+    const listener = (e: KeyboardEvent) => onKey(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, [keypadActive]);
 
   const handleRecoveryReset = async (e: React.FormEvent) => {
     e.preventDefault();

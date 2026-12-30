@@ -16,6 +16,8 @@ import {
   type QuickViewFilter,
   type SortOption,
 } from './lib/queryEngine';
+import { planRestore } from './lib/backupMerge';
+import { consumeBriefHide } from './lib/lockGuard';
 import { buildSampleDocuments } from './lib/sampleData';
 import {
   bindTelegramBackButton,
@@ -25,6 +27,8 @@ import {
   getTelegramUser,
   getTelegramUserId,
   initTelegram,
+  setTelegramClosingConfirmation,
+  setTelegramVerticalSwipes,
   shareText,
   subscribeTelegramTheme,
   syncTelegramTheme,
@@ -32,19 +36,16 @@ import {
 } from './lib/telegram';
 import { DOCUMENT_TEMPLATES } from './lib/templates';
 import {
-  deleteEncryptedDocument,
-  deleteEncryptedFile,
+  applyVaultChange,
   getOwnerScope,
   loadAllDecryptedDocuments,
   loadUiPrefs,
   loadVaultHeader,
-  replaceAllEncryptedDocuments,
-  saveEncryptedDocument,
-  saveEncryptedFile,
   saveUiPrefs,
   saveVaultHeader,
   wipeVault,
 } from './lib/vaultStorage';
+import { getTodayIso, isoToEthiopian } from './lib/ethiopianCalendar';
 import { AlertsView } from './components/AlertsView';
 import { BottomNav } from './components/BottomNav';
 import { DocumentCard } from './components/DocumentCard';
@@ -74,6 +75,7 @@ export function App() {
   const ownerScope = useMemo(() => getOwnerScope(getTelegramUserId()), []);
 
   const [hydrated, setHydrated] = useState(false);
+  const [storageFailed, setStorageFailed] = useState(false);
   const [vaultHeader, setVaultHeader] = useState<VaultHeader | null>(null);
   const [dek, setDek] = useState<CryptoKey | null>(null);
   const [changingPasscode, setChangingPasscode] = useState(false);
@@ -123,10 +125,7 @@ export function App() {
     setQrDoc(null);
     setChangingPasscode(false);
     setSearchQuery('');
-    if (clipboardTimerRef.current) {
-      window.clearTimeout(clipboardTimerRef.current);
-      clipboardTimerRef.current = null;
-    }
+    // The clipboard timer deliberately survives locking, so a copied number is still cleared.
   }, []);
 
   // Bootstrap Telegram SDK, UI preferences, and vault header (never decrypts before passcode)
@@ -142,7 +141,8 @@ export function App() {
         setHydrated(true);
       })
       .catch(() => {
-        if (mounted) setHydrated(true);
+        // Never fall through to "create vault" here: it would overwrite the keys of an existing one.
+        if (mounted) setStorageFailed(true);
       });
     return () => {
       mounted = false;
@@ -173,38 +173,72 @@ export function App() {
     };
   }, [uiPrefs.theme, uiPrefs.language]);
 
-  // Lock on tab/app hide when enabled
+  // Lock on tab/app hide when enabled (the camera and file picker get a short allowance)
   useEffect(() => {
     if (!dek || !vaultHeader?.lockOnHide) return;
+    let deadlineMs = 0;
+    let timer = 0;
     const onVisibility = () => {
+      window.clearTimeout(timer);
       if (document.visibilityState === 'hidden') {
-        lockVault();
+        deadlineMs = consumeBriefHide();
+        if (deadlineMs === 0) lockVault();
+        else timer = window.setTimeout(lockVault, deadlineMs - Date.now());
+      } else {
+        // Timers pause while the phone suspends the app, so check the clock on return too.
+        if (deadlineMs > 0 && Date.now() >= deadlineMs) lockVault();
+        deadlineMs = 0;
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [dek, vaultHeader?.lockOnHide, lockVault]);
 
   // Configurable inactivity auto-lock timer
+  const autoLockMinutes = vaultHeader?.autoLockMinutes ?? 0;
   useEffect(() => {
-    if (!dek || !vaultHeader || vaultHeader.autoLockMinutes === 0) return;
-    const timeoutMs = vaultHeader.autoLockMinutes * 60_000;
+    if (!dek || autoLockMinutes === 0) return;
+    const timeoutMs = autoLockMinutes * 60_000;
+    let lastActiveMs = Date.now();
     let timer = window.setTimeout(lockVault, timeoutMs);
     const bump = () => {
+      lastActiveMs = Date.now();
       window.clearTimeout(timer);
       timer = window.setTimeout(lockVault, timeoutMs);
     };
     const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll'];
     for (const ev of events) {
-      window.addEventListener(ev, bump, { passive: true });
+      window.addEventListener(ev, bump, { passive: true, capture: true });
     }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastActiveMs >= timeoutMs) {
+        lockVault();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearTimeout(timer);
       for (const ev of events) {
-        window.removeEventListener(ev, bump);
+        window.removeEventListener(ev, bump, { capture: true });
       }
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [dek, vaultHeader, lockVault]);
+  }, [dek, autoLockMinutes, lockVault]);
+
+  // While a form is open, stop a downward swipe from closing the Mini App and losing the draft
+  const formOpen = formState !== null;
+  useEffect(() => {
+    if (!formOpen) return;
+    setTelegramVerticalSwipes(false);
+    setTelegramClosingConfirmation(true);
+    return () => {
+      setTelegramVerticalSwipes(true);
+      setTelegramClosingConfirmation(false);
+    };
+  }, [formOpen]);
 
   // Native Telegram BackButton wiring
   useEffect(() => {
@@ -264,19 +298,30 @@ export function App() {
   const handleCopy = useCallback(
     async (text: string) => {
       const ok = await copyToClipboard(text);
-      if (!ok) return;
+      if (!ok) {
+        showToast(t.copyFailed);
+        return;
+      }
       triggerHaptic('success');
       if (vaultHeader?.clipboardClearSeconds === 30) {
         showToast(t.copiedWithAutoClear);
         if (clipboardTimerRef.current) window.clearTimeout(clipboardTimerRef.current);
         clipboardTimerRef.current = window.setTimeout(() => {
-          void copyToClipboard('');
+          clipboardTimerRef.current = null;
+          // Browsers refuse clipboard writes in the background, so wait until the app is visible.
+          const clear = () => {
+            if (document.visibilityState !== 'visible') return;
+            document.removeEventListener('visibilitychange', clear);
+            void copyToClipboard('');
+          };
+          document.addEventListener('visibilitychange', clear);
+          clear();
         }, 30_000);
       } else {
         showToast(t.copiedText);
       }
     },
-    [showToast, t.copiedText, t.copiedWithAutoClear, vaultHeader?.clipboardClearSeconds],
+    [showToast, t.copiedText, t.copiedWithAutoClear, t.copyFailed, vaultHeader?.clipboardClearSeconds],
   );
 
   const handleShare = useCallback(
@@ -287,33 +332,56 @@ export function App() {
     [showToast, t.shareUnavailable],
   );
 
+  /** Runs a storage write; on failure tells the user instead of failing silently. */
+  const guardSave = useCallback(
+    async (work: () => Promise<void>): Promise<boolean> => {
+      try {
+        await work();
+        return true;
+      } catch {
+        triggerHaptic('error');
+        showToast(t.saveFailed);
+        return false;
+      }
+    },
+    [showToast, t.saveFailed],
+  );
+
   const handleVaultCreated = useCallback(
     async (result: { header: VaultHeader; dek: CryptoKey; loadSamples: boolean }) => {
-      await saveVaultHeader(ownerScope, result.header);
+      const samples = result.loadSamples ? buildSampleDocuments(uiPrefs.language) : [];
+      const ok = await guardSave(async () => {
+        await saveVaultHeader(ownerScope, result.header);
+        await applyVaultChange(ownerScope, result.dek, { putDocs: samples });
+      });
+      if (!ok) return;
+      // Ask the browser not to evict this data when storage runs low (best effort).
+      void navigator.storage?.persist?.().catch(() => false);
       setVaultHeader(result.header);
       setDek(result.dek);
-      if (result.loadSamples) {
-        const samples = buildSampleDocuments(uiPrefs.language);
-        await replaceAllEncryptedDocuments(ownerScope, result.dek, samples);
-        setDocuments(samples);
-      } else {
-        setDocuments([]);
-      }
+      setDocuments(samples);
       applyStartParamOnce();
     },
-    [applyStartParamOnce, ownerScope, uiPrefs.language],
+    [applyStartParamOnce, guardSave, ownerScope, uiPrefs.language],
   );
 
   const handleUnlocked = useCallback(
     async (activeDek: CryptoKey, nextHeader: VaultHeader) => {
-      await saveVaultHeader(ownerScope, nextHeader);
-      const decryptedDocs = await loadAllDecryptedDocuments(ownerScope, activeDek);
+      let loaded;
+      try {
+        await saveVaultHeader(ownerScope, nextHeader);
+        loaded = await loadAllDecryptedDocuments(ownerScope, activeDek);
+      } catch {
+        setStorageFailed(true);
+        return;
+      }
       setVaultHeader(nextHeader);
       setDek(activeDek);
-      setDocuments(decryptedDocs);
+      setDocuments(loaded.documents);
+      if (loaded.damagedCount > 0) showToast(t.damagedRecords(loaded.damagedCount));
       applyStartParamOnce();
     },
-    [applyStartParamOnce, ownerScope],
+    [applyStartParamOnce, ownerScope, showToast, t],
   );
 
   const handleFailedUnlock = useCallback(
@@ -331,13 +399,17 @@ export function App() {
       removedFileIds: string[],
     ) => {
       if (!dek) return;
-      for (const sf of stagedFiles) {
-        await saveEncryptedFile(ownerScope, dek, sf.meta.id, sf.bytes);
-      }
-      for (const id of removedFileIds) {
-        await deleteEncryptedFile(ownerScope, id);
-      }
-      await saveEncryptedDocument(ownerScope, dek, doc);
+      const kept = new Set(doc.attachments.map((a) => a.id));
+      const ok = await guardSave(() =>
+        applyVaultChange(ownerScope, dek, {
+          putDocs: [doc],
+          putFiles: Object.fromEntries(
+            stagedFiles.filter((sf) => kept.has(sf.meta.id)).map((sf) => [sf.meta.id, sf.bytes]),
+          ),
+          deleteFileIds: removedFileIds,
+        }),
+      );
+      if (!ok) return;
       setDocuments((prev) => {
         const exists = prev.some((d) => d.id === doc.id);
         return exists ? prev.map((d) => (d.id === doc.id ? doc : d)) : [doc, ...prev];
@@ -348,19 +420,25 @@ export function App() {
       triggerHaptic('success');
       showToast(t.documentSaved);
     },
-    [dek, ownerScope, showToast, t.documentSaved],
+    [dek, guardSave, ownerScope, showToast, t.documentSaved],
   );
 
   const handleDeleteDoc = useCallback(
     async (doc: MahderDocument) => {
-      const fileIds = (doc.attachments ?? []).map((a) => a.id);
-      await deleteEncryptedDocument(ownerScope, doc.id, fileIds);
+      if (!dek) return;
+      const ok = await guardSave(() =>
+        applyVaultChange(ownerScope, dek, {
+          deleteDocIds: [doc.id],
+          deleteFileIds: doc.attachments.map((a) => a.id),
+        }),
+      );
+      if (!ok) return;
       setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
       setSelectedDocId(null);
       triggerHaptic('warning');
       showToast(t.documentDeleted);
     },
-    [ownerScope, showToast, t.documentDeleted],
+    [dek, guardSave, ownerScope, showToast, t.documentDeleted],
   );
 
   const handleTogglePin = useCallback(
@@ -371,11 +449,11 @@ export function App() {
         pinned: !doc.pinned,
         updatedAt: new Date().toISOString(),
       };
-      await saveEncryptedDocument(ownerScope, dek, updated);
+      if (!(await guardSave(() => applyVaultChange(ownerScope, dek, { putDocs: [updated] })))) return;
       setDocuments((prev) => prev.map((d) => (d.id === doc.id ? updated : d)));
       triggerHaptic('selection');
     },
-    [dek, ownerScope],
+    [dek, guardSave, ownerScope],
   );
 
   const handleMarkPaid = useCallback(
@@ -395,34 +473,44 @@ export function App() {
         payments: nextPayments,
         updatedAt: new Date().toISOString(),
       };
-      await saveEncryptedDocument(ownerScope, dek, updatedDoc);
+      if (!(await guardSave(() => applyVaultChange(ownerScope, dek, { putDocs: [updatedDoc] })))) return;
       setDocuments((prev) => prev.map((d) => (d.id === docId ? updatedDoc : d)));
       triggerHaptic('success');
       showToast(rolled ? t.markedPaidRolledToast : t.markedPaidToast);
     },
-    [dek, documents, ownerScope, showToast, t.markedPaidRolledToast, t.markedPaidToast],
+    [dek, documents, guardSave, ownerScope, showToast, t.markedPaidRolledToast, t.markedPaidToast],
   );
 
   const handleLoadSample = useCallback(async () => {
     if (!dek) return;
-    const samples = buildSampleDocuments(uiPrefs.language);
-    const merged = [...samples, ...documents.filter((d) => !d.isSample)];
-    await replaceAllEncryptedDocuments(ownerScope, dek, merged);
+    // A sample the user edited is their own paper now; never overwrite it.
+    const own = documents.filter((d) => !d.isSample);
+    const samples = buildSampleDocuments(uiPrefs.language).filter(
+      (s) => !own.some((d) => d.id === s.id),
+    );
+    const merged = [...samples, ...own];
+    if (!(await guardSave(() => applyVaultChange(ownerScope, dek, { putDocs: samples })))) return;
     setDocuments(merged);
     setActiveTab('folder');
     setSelectedDocId(null);
     triggerHaptic('success');
     showToast(t.sampleLoadedToast);
-  }, [dek, documents, ownerScope, showToast, t.sampleLoadedToast, uiPrefs.language]);
+  }, [dek, documents, guardSave, ownerScope, showToast, t.sampleLoadedToast, uiPrefs.language]);
 
   const handleClearSample = useCallback(async () => {
     if (!dek) return;
     const remaining = documents.filter((d) => !d.isSample);
-    await replaceAllEncryptedDocuments(ownerScope, dek, remaining);
+    const samples = documents.filter((d) => d.isSample);
+    const ok = await guardSave(() =>
+      applyVaultChange(ownerScope, dek, {
+        deleteDocIds: samples.map((d) => d.id),
+        deleteFileIds: samples.flatMap((d) => d.attachments.map((a) => a.id)),
+      }),
+    );
+    if (!ok) return;
     setDocuments(remaining);
-    if (selectedDocId?.startsWith('sample_')) setSelectedDocId(null);
     showToast(t.sampleClearedToast);
-  }, [dek, documents, ownerScope, selectedDocId, showToast, t.sampleClearedToast]);
+  }, [dek, documents, guardSave, ownerScope, showToast, t.sampleClearedToast]);
 
   const handleRestoreBackup = useCallback(
     async (
@@ -431,26 +519,19 @@ export function App() {
       replace: boolean,
     ) => {
       if (!dek) return;
-      for (const [id, bytes] of Object.entries(incomingFiles)) {
-        await saveEncryptedFile(ownerScope, dek, id, bytes);
-      }
-      const nextDocs = replace
-        ? incomingDocs
-        : Array.from(
-            new Map([...documents, ...incomingDocs].map((d) => [d.id, d])).values(),
-          );
-      await replaceAllEncryptedDocuments(ownerScope, dek, nextDocs);
-      setDocuments(nextDocs);
+      const plan = planRestore(documents, incomingDocs, incomingFiles, replace);
+      await applyVaultChange(ownerScope, dek, plan.change);
+      setDocuments(plan.documents);
     },
     [dek, documents, ownerScope],
   );
 
   const handleWipeVault = useCallback(async () => {
-    await wipeVault(ownerScope);
+    if (!(await guardSave(() => wipeVault(ownerScope)))) return;
     lockVault();
     setVaultHeader(null);
     showToast(t.dataClearedToast);
-  }, [lockVault, ownerScope, showToast, t.dataClearedToast]);
+  }, [guardSave, lockVault, ownerScope, showToast, t.dataClearedToast]);
 
   const alerts = useMemo(() => buildAlerts(documents), [documents]);
   const alertSummary = useMemo(() => computeAlertSummary(alerts), [alerts]);
@@ -484,6 +565,22 @@ export function App() {
 
   const hasSamples = useMemo(() => documents.some((d) => d.isSample), [documents]);
 
+  if (storageFailed) {
+    return (
+      <div className="app-backdrop">
+        <div className="app-shell" style={{ justifyContent: 'center' }}>
+          <div className="empty-state" id="storage-error-screen" role="alert">
+            <h3>{t.storageErrorTitle}</h3>
+            <p>{t.storageErrorBody}</p>
+            <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+              {t.retry}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!hydrated) {
     return (
       <div className="app-backdrop">
@@ -505,6 +602,7 @@ export function App() {
             onToggleLanguage={toggleLanguage}
             onVaultCreated={(res) => void handleVaultCreated(res)}
           />
+          <Toast message={toast} />
         </div>
       </div>
     );
@@ -662,7 +760,7 @@ export function App() {
               </div>
 
               <div className="query-hint-row">
-                {['status:unpaid', 'has:file', 'year:2019'].map((token) => (
+                {['status:unpaid', 'has:file', `year:${isoToEthiopian(getTodayIso())?.year ?? 2019}`].map((token) => (
                   <button
                     key={token}
                     type="button"
@@ -938,7 +1036,7 @@ export function App() {
             language={uiPrefs.language}
             primaryCalendar={uiPrefs.primaryCalendar}
             t={t}
-            onSave={(doc, staged, removed) => void handleSaveDoc(doc, staged, removed)}
+            onSave={handleSaveDoc}
             onClose={() => setFormState(null)}
           />
         )}

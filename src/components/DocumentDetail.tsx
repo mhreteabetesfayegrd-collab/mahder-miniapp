@@ -28,6 +28,7 @@ import type { Translations } from '../lib/i18n';
 import { formatMoney, getPaymentDaysRemaining } from '../lib/alerts';
 import { downloadDocumentReminder } from '../lib/calendarExport';
 import { formatDualDate, getExpiryStatus } from '../lib/ethiopianCalendar';
+import { allowBriefHide } from '../lib/lockGuard';
 import { bytesToObjectUrl, formatBytes } from '../lib/imageUtils';
 import { maskValue } from '../lib/mask';
 import { getTemplate } from '../lib/templates';
@@ -77,6 +78,7 @@ export function DocumentDetail({
   const [revealed, setRevealed] = useState(!maskByDefault);
   const [revealedFields, setRevealedFields] = useState<Record<string, boolean>>({});
   const [decryptedUrls, setDecryptedUrls] = useState<Record<string, string>>({});
+  const [failedIds, setFailedIds] = useState<string[]>([]);
   const [lightboxAtt, setLightboxAtt] = useState<{ meta: AttachmentMeta; url: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [payModal, setPayModal] = useState<PaymentObligation | null>(null);
@@ -89,19 +91,25 @@ export function DocumentDetail({
 
     const loadAll = async () => {
       const next: Record<string, string> = {};
+      const failed: string[] = [];
       for (const att of doc.attachments ?? []) {
         try {
           const bytes = await loadDecryptedFile(ownerScope, dek, att.id);
-          if (!active || !bytes) continue;
+          if (!active) break;
+          if (!bytes) {
+            failed.push(att.id);
+            continue;
+          }
           const url = bytesToObjectUrl(bytes, att.mimeType);
           createdUrls.push(url);
           next[att.id] = url;
         } catch {
-          // Skip unreadable attachment
+          failed.push(att.id);
         }
       }
       if (active) {
         setDecryptedUrls(next);
+        setFailedIds(failed);
       } else {
         createdUrls.forEach((u) => URL.revokeObjectURL(u));
       }
@@ -476,6 +484,7 @@ export function DocumentDetail({
                           href={url}
                           target="_blank"
                           rel="noreferrer"
+                          onClick={() => allowBriefHide()}
                           className="mini-action-btn primary"
                           style={{ textDecoration: 'none' }}
                         >
@@ -492,7 +501,9 @@ export function DocumentDetail({
                         </a>
                       </div>
                     ) : (
-                      <span className="field-hint">{t.decryptingFile}</span>
+                      <span className="field-hint">
+                        {failedIds.includes(att.id) ? t.fileUnavailable : t.decryptingFile}
+                      </span>
                     )}
                   </div>
                 );
@@ -509,7 +520,9 @@ export function DocumentDetail({
                       <img src={url} alt={att.name} />
                     </button>
                   ) : (
-                    <div className="photo-slot-empty">{t.decryptingFile}</div>
+                    <div className="photo-slot-empty">
+                      {failedIds.includes(att.id) ? t.fileUnavailable : t.decryptingFile}
+                    </div>
                   )}
                   <div className="photo-slot-footer">
                     <span>{att.label === 'front' ? t.frontPhoto : att.label === 'back' ? t.backPhoto : t.extraFile}</span>

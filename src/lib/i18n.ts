@@ -267,7 +267,6 @@ export interface Translations {
   backupConfirmLabel: string;
   backupMinLength: string;
   backupMismatch: string;
-  backupExportSuccess: string;
   backupImportSuccess: (count: number) => string;
   backupImportError: string;
   backupReplaceOption: string;
@@ -288,6 +287,21 @@ export interface Translations {
   dataClearedToast: string;
   versionLabel: string;
   shareUnavailable: string;
+  saveFailed: string;
+  storageErrorTitle: string;
+  storageErrorBody: string;
+  retry: string;
+  billIncomplete: string;
+  fileUnavailable: string;
+  backupReady: string;
+  backupCopyHint: string;
+  saveFileBtn: string;
+  shareFileBtn: string;
+  copyAsTextBtn: string;
+  copyFailed: string;
+  pasteBackupLabel: string;
+  sourceCodeLink: string;
+  damagedRecords: (count: number) => string;
 }
 
 const en: Translations = {
@@ -561,7 +575,6 @@ const en: Translations = {
   backupConfirmLabel: 'Confirm passphrase',
   backupMinLength: 'Use at least 8 characters for your backup passphrase.',
   backupMismatch: 'Passphrases do not match.',
-  backupExportSuccess: 'Encrypted .mahder.enc backup downloaded',
   backupImportSuccess: (n) => `Restored ${n} ${n === 1 ? 'paper' : 'papers'} (re-encrypted)`,
   backupImportError: 'Could not unlock backup. Check the file and passphrase.',
   backupReplaceOption: 'Replace current vault',
@@ -584,6 +597,23 @@ const en: Translations = {
   dataClearedToast: 'Vault wiped cleanly',
   versionLabel: 'Mahder Vault v2.0 · Independent edition',
   shareUnavailable: 'Share text copied to clipboard instead.',
+  saveFailed: 'Could not save. Free up some phone storage and try again.',
+  storageErrorTitle: 'Could not open your vault storage',
+  storageErrorBody: 'Your papers have not been deleted. Close other Mahder windows, then try again.',
+  retry: 'Try again',
+  billIncomplete: 'Each bill needs a title and an amount above 0.',
+  fileUnavailable: 'This file could not be opened',
+  backupReady: 'Backup encrypted. Now save it, then check that the file is really on your device.',
+  backupCopyHint:
+    'If saving does nothing, copy the backup as text and paste it into a notes app. Do not paste it into a Telegram message: long messages get split and the backup breaks.',
+  saveFileBtn: 'Save file',
+  shareFileBtn: 'Share file',
+  copyAsTextBtn: 'Copy as text',
+  copyFailed: 'Could not copy. Please try another way.',
+  pasteBackupLabel: '…or paste backup text',
+  sourceCodeLink: 'Open source — view the code',
+  damagedRecords: (n) =>
+    `${n} ${n === 1 ? 'paper' : 'papers'} could not be decrypted. Nothing was deleted.`,
 };
 
 const am: Translations = {
@@ -852,7 +882,6 @@ const am: Translations = {
   backupConfirmLabel: 'ይለፍ ቃሉን ያረጋግጡ',
   backupMinLength: 'ቢያንስ 8 ቁምፊዎች ያሉት ይለፍ ቃል ይጠቀሙ።',
   backupMismatch: 'ይለፍ ቃሎቹ አይመሳሰሉም።',
-  backupExportSuccess: 'የተመሠጠረ .mahder.enc ምትኬ ወርዷል',
   backupImportSuccess: (n) => `${n} ሰነዶች ተመሥጥረው ተመልሰዋል`,
   backupImportError: 'ምትኬውን መክፈት አልተቻለም። ፋይሉንና ይለፍ ቃሉን ያረጋግጡ።',
   backupReplaceOption: 'ያለውን ማህደር ተካ',
@@ -873,6 +902,22 @@ const am: Translations = {
   dataClearedToast: 'ማህደሩ ሙሉ በሙሉ ጠፍቷል',
   versionLabel: 'ማህደር ማከማቻ v2.0 · ነፃ የግል እትም',
   shareUnavailable: 'ጽሑፉ ለማጋራት ተቀድቷል።',
+  saveFailed: 'ማስቀመጥ አልተቻለም። በስልክዎ ላይ ቦታ አስለቅቀው እንደገና ይሞክሩ።',
+  storageErrorTitle: 'የማህደርዎን ማከማቻ መክፈት አልተቻለም',
+  storageErrorBody: 'ሰነዶችዎ አልተሰረዙም። ሌሎች የማህደር መስኮቶችን ዘግተው እንደገና ይሞክሩ።',
+  retry: 'እንደገና ሞክር',
+  billIncomplete: 'እያንዳንዱ ክፍያ ርዕስ እና ከ0 በላይ መጠን ያስፈልገዋል።',
+  fileUnavailable: 'ይህን ፋይል መክፈት አልተቻለም',
+  backupReady: 'ምትኬው ተመሥጥሯል። አሁን ያስቀምጡት፤ ከዚያ ፋይሉ መኖሩን ያረጋግጡ።',
+  backupCopyHint:
+    'ፋይሉ ካልተቀመጠ ምትኬውን እንደ ጽሑፍ ቀድተው በማስታወሻ መተግበሪያ ላይ ይለጥፉ። በቴሌግራም መልእክት ላይ አይለጥፉ፤ ረጅም መልእክት ስለሚከፋፈል ምትኬው ይበላሻል።',
+  saveFileBtn: 'ፋይሉን አስቀምጥ',
+  shareFileBtn: 'ፋይሉን አጋራ',
+  copyAsTextBtn: 'እንደ ጽሑፍ ቅዳ',
+  copyFailed: 'መቅዳት አልተቻለም። እባክዎ በሌላ መንገድ ይሞክሩ።',
+  pasteBackupLabel: '…ወይም የምትኬውን ጽሑፍ ይለጥፉ',
+  sourceCodeLink: 'ክፍት ምንጭ — ኮዱን ይመልከቱ',
+  damagedRecords: (n) => `${n} ሰነዶችን መክፈት አልተቻለም። ምንም አልተሰረዘም።`,
 };
 
 export function getTranslations(language: Language): Translations {
