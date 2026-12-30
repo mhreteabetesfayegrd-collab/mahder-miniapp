@@ -13,6 +13,7 @@ import { createVaultHeader } from '../lib/crypto';
 import { copyToClipboard, setTelegramClosingConfirmation, triggerHaptic } from '../lib/telegram';
 import { MahderLogoMark } from './Header';
 import { HowToGuide } from './HowToGuide';
+import { IntroVideo } from './IntroVideo';
 import { TibebRule } from './TibebRule';
 
 interface VaultSetupScreenProps {
@@ -34,7 +35,7 @@ export function VaultSetupScreen({
   onToggleLanguage,
   onVaultCreated,
 }: VaultSetupScreenProps) {
-  const [step, setStep] = useState<'intro' | 'guide' | 'passcode' | 'recovery'>('intro');
+  const [step, setStep] = useState<'video' | 'intro' | 'guide' | 'passcode' | 'recovery'>('video');
   const [kind, setKind] = useState<PasscodeKind>('pin6');
   const [secret, setSecret] = useState('');
   const [confirmSecret, setConfirmSecret] = useState('');
@@ -99,6 +100,17 @@ export function VaultSetupScreen({
       setTimeout(() => setCopiedKey(false), 2000);
     }
   };
+
+  if (step === 'video') {
+    return (
+      <IntroVideo
+        t={t}
+        language={language}
+        onToggleLanguage={onToggleLanguage}
+        onContinue={() => setStep('intro')}
+      />
+    );
+  }
 
   if (step === 'intro') {
     return (

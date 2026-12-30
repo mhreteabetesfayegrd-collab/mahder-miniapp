@@ -2015,3 +2015,44 @@ img {
 .guide-actions .btn-primary {
   flex: 1;
 }
+
+/* Onboarding video */
+.intro-video-frame {
+  position: relative;
+  align-self: center;
+  aspect-ratio: 9 / 16;
+  height: min(calc(var(--tg-viewport-stable-height, 100dvh) - 270px), 620px);
+  min-height: 300px;
+  max-width: 100%;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: #1c5a4a;
+}
+
+.intro-video-frame video {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.intro-video-play {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.intro-video-play span {
+  width: 84px;
+  height: 84px;
+  padding-left: 5px;
+  border-radius: 50%;
+  background: #f8f5ef;
+  color: #1c5a4a;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
+}

@@ -20,6 +20,10 @@ export interface Translations {
   setupPoint3Body: string;
   setupContinueBtn: string;
   setupStartBtn: string;
+  videoTitle: string;
+  videoPlay: string;
+  videoHint: string;
+  videoFailed: string;
   guideOpenBtn: string;
   guideSkip: string;
   guideNext: string;
@@ -350,6 +354,10 @@ const en: Translations = {
     'Strictly your independent personal folder — no cloud accounts required, and encrypted backup is completely optional.',
   setupContinueBtn: 'Set up vault passcode',
   setupStartBtn: 'Get started',
+  videoTitle: 'See how Mahder works',
+  videoPlay: 'Play the video',
+  videoHint: 'In Amharic · 1 minute · about 2 MB',
+  videoFailed: 'The video did not load. Try again, or tap Next.',
   guideOpenBtn: 'How to use Mahder',
   guideSkip: 'Skip',
   guideNext: 'Next',
@@ -680,6 +688,10 @@ const am: Translations = {
   setupPoint3Body: 'ነፃ የግል ማህደር ነው — ምንም ክላውድ መለያ አያስፈልግም፤ የተመሠጠረ ምትኬም በፈቃድዎ ብቻ ነው።',
   setupContinueBtn: 'የማህደር ቁልፍ አዘጋጅ',
   setupStartBtn: 'ጀምር',
+  videoTitle: 'ማህደር እንዴት እንደሚሠራ ይመልከቱ',
+  videoPlay: 'ቪዲዮውን አጫውት',
+  videoHint: '1 ደቂቃ · 2 MB ገደማ',
+  videoFailed: 'ቪዲዮው አልተከፈተም። እንደገና ይሞክሩ ወይም «ቀጣይ» ን ይጫኑ።',
   guideOpenBtn: 'ማህደርን እንዴት እንደሚጠቀሙ',
   guideSkip: 'ዝለል',
   guideNext: 'ቀጣይ',

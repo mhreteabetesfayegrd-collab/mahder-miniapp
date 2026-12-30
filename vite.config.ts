@@ -10,6 +10,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "img-src 'self' blob: data:",
+  "media-src 'self'",
   "object-src blob:",
   "frame-src blob:",
   "connect-src 'none'",
