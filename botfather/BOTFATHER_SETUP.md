@@ -54,26 +54,18 @@ Upload [`bot-avatar-512x512.png`](./bot-avatar-512x512.png) (`512×512` PNG).
 
 ---
 
-## Step 4: Register the Mini App (`/newapp`)
+## Step 4: Turn the Bot into a Mini App
 
-Send `/newapp` to `@BotFather` and choose your bot:
+Send `/mybots` → select your bot → **Bot Settings → Configure Mini App → Enable Mini App**, then send your live HTTPS URL.
 
-1. **Title:** `Mahder — ማህደር`
-2. **Description:** `Encrypted personal paper folder with Amharic/English search, dual Ethiopian-Gregorian dates, and bill/expiry alerts. Independent — no government affiliation.`
-3. **Photo (`640×360`):** Upload [`miniapp-photo-640x360.png`](./miniapp-photo-640x360.png)
-4. **GIF / Demo:** Send `/empty` (optional)
-5. **Web App URL:** Paste your live HTTPS URL (e.g. `https://<user>.github.io/<repo>/`)
-6. **Short Name:** `mahder`
+The bot's profile now shows an **Open App** button, and these links open Mahder directly:
 
-Telegram gives you a direct link:
-```text
-https://t.me/<your_bot_username>/mahder
-```
+- `https://t.me/<your_bot_username>?startapp` — home
+- `https://t.me/<your_bot_username>?startapp=alerts` — Alerts
+- `https://t.me/<your_bot_username>?startapp=add` — Add Paper
+- `https://t.me/<your_bot_username>?startapp=settings` — Settings
 
-### Deep-Link Shortcuts (`startapp`)
-- Open directly to Alerts: `https://t.me/<your_bot_username>/mahder?startapp=alerts`
-- Open directly to Add Paper: `https://t.me/<your_bot_username>/mahder?startapp=add`
-- Open directly to Settings: `https://t.me/<your_bot_username>/mahder?startapp=settings`
+Optional: `/newapp` registers an extra named link (`https://t.me/<your_bot_username>/mahder`). It asks for a title, a description and a photo: upload [`miniapp-photo-640x360.png`](./miniapp-photo-640x360.png).
 
 ---
 

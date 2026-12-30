@@ -1,4 +1,4 @@
-import { Copy, CreditCard, Download, Lock, Share2, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { CircleHelp, Copy, CreditCard, Download, Lock, Share2, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { allowBriefHide, cancelBriefHide } from '../lib/lockGuard';
 import { canShareFile, downloadFile, shareFile } from '../lib/saveFile';
@@ -39,6 +39,7 @@ interface SettingsViewProps {
     replace: boolean,
   ) => Promise<void>;
   onWipeVault: () => void;
+  onOpenGuide: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -57,6 +58,7 @@ export function SettingsView({
   onClearSample,
   onRestoreBackup,
   onWipeVault,
+  onOpenGuide,
   onNotify,
 }: SettingsViewProps) {
   const [backupModal, setBackupModal] = useState<'export' | 'import' | null>(null);
@@ -163,6 +165,15 @@ export function SettingsView({
   return (
     <section className="form-stack" id="settings-view">
       <h2 className="view-title">{t.settingsTitle}</h2>
+      <button
+        id="btn-open-guide"
+        type="button"
+        className="btn btn-secondary btn-full"
+        onClick={onOpenGuide}
+      >
+        <CircleHelp size={18} />
+        <span>{t.guideOpenBtn}</span>
+      </button>
 
       {/* Vault Encryption & Security */}
       <div className="settings-group" id="settings-vault-security">

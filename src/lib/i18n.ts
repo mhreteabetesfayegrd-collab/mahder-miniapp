@@ -19,6 +19,22 @@ export interface Translations {
   setupPoint3Title: string;
   setupPoint3Body: string;
   setupContinueBtn: string;
+  setupStartBtn: string;
+  guideOpenBtn: string;
+  guideSkip: string;
+  guideNext: string;
+  guideDone: string;
+  guideSamplePaper: string;
+  guideSampleBill: string;
+  guideAddTitle: string;
+  guideAddBody: string;
+  guideFindTitle: string;
+  guideFindBody: string;
+  guideBillsTitle: string;
+  guideBillsBody: string;
+  guideSafeTitle: string;
+  guideSafeBody: string;
+  guideProgress: (step: number, total: number) => string;
   setupStep2Title: string;
   setupStep2Subtitle: string;
   passcodeModePin6: string;
@@ -333,6 +349,22 @@ const en: Translations = {
   setupPoint3Body:
     'Strictly your independent personal folder — no cloud accounts required, and encrypted backup is completely optional.',
   setupContinueBtn: 'Set up vault passcode',
+  setupStartBtn: 'Get started',
+  guideOpenBtn: 'How to use Mahder',
+  guideSkip: 'Skip',
+  guideNext: 'Next',
+  guideDone: 'Done',
+  guideSamplePaper: 'House rent contract',
+  guideSampleBill: 'House rent',
+  guideAddTitle: 'Add a paper',
+  guideAddBody: 'Tap + and pick the type of paper. Type its number, then add a photo or a PDF. Tap Save encrypted.',
+  guideFindTitle: 'Find and copy',
+  guideFindBody: 'Search by name or number. Tap the eye to show a hidden number, or Copy to paste it somewhere else.',
+  guideBillsTitle: 'Never miss a date',
+  guideBillsBody: 'Give a paper an expiry date or a bill, then check Alerts. Tap Mark paid when you pay. Mahder cannot send messages, so open it to see your alerts.',
+  guideSafeTitle: 'Keep it safe',
+  guideSafeBody: 'Your papers are only on this phone. Write your Recovery Key on paper, and export a backup from Settings often.',
+  guideProgress: (step, total) => `Step ${step} of ${total}`,
   setupStep2Title: 'Protect your vault',
   setupStep2Subtitle: 'Choose how you want to unlock Mahder on this device.',
   passcodeModePin6: '6-digit PIN',
@@ -647,6 +679,22 @@ const am: Translations = {
   setupPoint3Title: 'ከመንግሥት ጋር ግንኙነት የለውም',
   setupPoint3Body: 'ነፃ የግል ማህደር ነው — ምንም ክላውድ መለያ አያስፈልግም፤ የተመሠጠረ ምትኬም በፈቃድዎ ብቻ ነው።',
   setupContinueBtn: 'የማህደር ቁልፍ አዘጋጅ',
+  setupStartBtn: 'ጀምር',
+  guideOpenBtn: 'ማህደርን እንዴት እንደሚጠቀሙ',
+  guideSkip: 'ዝለል',
+  guideNext: 'ቀጣይ',
+  guideDone: 'ጨርሻለሁ',
+  guideSamplePaper: 'የቤት ኪራይ ውል',
+  guideSampleBill: 'የቤት ኪራይ',
+  guideAddTitle: 'ሰነድ ይጨምሩ',
+  guideAddBody: '+ ን ይጫኑና የሰነዱን ዓይነት ይምረጡ። ቁጥሩን ይጻፉ፤ ፎቶ ወይም PDF ያያይዙ። ከዚያ «መሥጥረህ አስቀምጥ» ን ይጫኑ።',
+  guideFindTitle: 'ይፈልጉ፣ ይቅዱ',
+  guideFindBody: 'በስም ወይም በቁጥር ይፈልጉ። የተደበቀ ቁጥር ለማየት የዓይን ምልክቱን፣ ለመቅዳት «ቅዳ» ን ይጫኑ።',
+  guideBillsTitle: 'ቀን አያምልጥዎ',
+  guideBillsBody: 'ለሰነዱ የማደሻ ቀን ወይም ክፍያ ይጨምሩ፤ ከዚያ «ማንቂያዎች» ን ይመልከቱ። ሲከፍሉ «ተከፍሏል» ን ይጫኑ። ማህደር መልእክት ስለማይልክ ማንቂያዎን ለማየት ይክፈቱት።',
+  guideSafeTitle: 'በጥንቃቄ ይያዙ',
+  guideSafeBody: 'ሰነዶችዎ ያሉት በዚህ ስልክ ላይ ብቻ ነው። የመልሶ ማግኛ ቁልፍዎን በወረቀት ይጻፉ። ከቅንብሮች ውስጥ ምትኬ በየጊዜው ያውርዱ።',
+  guideProgress: (step, total) => `ደረጃ ${step} ከ${total}`,
   setupStep2Title: 'ማህደርዎን ይቆልፉ',
   setupStep2Subtitle: 'ማህደርን በዚህ ስልክ እንዴት መክፈት እንደሚፈልጉ ይምረጡ።',
   passcodeModePin6: 'ባለ 6 አሃዝ PIN',

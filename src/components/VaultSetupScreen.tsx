@@ -12,6 +12,7 @@ import type { Translations } from '../lib/i18n';
 import { createVaultHeader } from '../lib/crypto';
 import { copyToClipboard, setTelegramClosingConfirmation, triggerHaptic } from '../lib/telegram';
 import { MahderLogoMark } from './Header';
+import { HowToGuide } from './HowToGuide';
 import { TibebRule } from './TibebRule';
 
 interface VaultSetupScreenProps {
@@ -33,7 +34,7 @@ export function VaultSetupScreen({
   onToggleLanguage,
   onVaultCreated,
 }: VaultSetupScreenProps) {
-  const [step, setStep] = useState<'intro' | 'passcode' | 'recovery'>('intro');
+  const [step, setStep] = useState<'intro' | 'guide' | 'passcode' | 'recovery'>('intro');
   const [kind, setKind] = useState<PasscodeKind>('pin6');
   const [secret, setSecret] = useState('');
   const [confirmSecret, setConfirmSecret] = useState('');
@@ -173,9 +174,9 @@ export function VaultSetupScreen({
             id="btn-setup-continue"
             type="button"
             className="btn btn-primary btn-full"
-            onClick={() => setStep('passcode')}
+            onClick={() => setStep('guide')}
           >
-            {t.setupContinueBtn}
+            {t.setupStartBtn}
           </button>
           <p
             style={{
@@ -189,6 +190,18 @@ export function VaultSetupScreen({
           </p>
         </div>
       </section>
+    );
+  }
+
+  if (step === 'guide') {
+    return (
+      <HowToGuide
+        t={t}
+        language={language}
+        onToggleLanguage={onToggleLanguage}
+        onDone={() => setStep('passcode')}
+        doneLabel={t.setupContinueBtn}
+      />
     );
   }
 

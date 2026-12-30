@@ -52,6 +52,7 @@ import { DocumentCard } from './components/DocumentCard';
 import { DocumentDetail } from './components/DocumentDetail';
 import { DocumentForm, type StagedAttachment } from './components/DocumentForm';
 import { Header } from './components/Header';
+import { HowToGuide } from './components/HowToGuide';
 import { QrModal } from './components/QrModal';
 import { SettingsView } from './components/SettingsView';
 import { TemplatePickerSheet } from './components/TemplatePickerSheet';
@@ -78,6 +79,7 @@ export function App() {
   const [storageFailed, setStorageFailed] = useState(false);
   const [vaultHeader, setVaultHeader] = useState<VaultHeader | null>(null);
   const [dek, setDek] = useState<CryptoKey | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [changingPasscode, setChangingPasscode] = useState(false);
 
   const [uiPrefs, setUiPrefs] = useState<UiPrefs>(DEFAULT_UI_PREFS);
@@ -248,15 +250,17 @@ export function App() {
       Boolean(formState) ||
       templatePickerOpen ||
       Boolean(selectedDocId) ||
+      guideOpen ||
       changingPasscode;
     return bindTelegramBackButton(hasBack, () => {
       if (qrDoc) setQrDoc(null);
       else if (formState) setFormState(null);
       else if (templatePickerOpen) setTemplatePickerOpen(false);
       else if (changingPasscode) setChangingPasscode(false);
+      else if (guideOpen) setGuideOpen(false);
       else if (selectedDocId) setSelectedDocId(null);
     });
-  }, [qrDoc, formState, templatePickerOpen, selectedDocId, changingPasscode]);
+  }, [qrDoc, formState, templatePickerOpen, selectedDocId, guideOpen, changingPasscode]);
 
   // Honor Telegram ?startapp= deep links once unlocked
   const applyStartParamOnce = useCallback(() => {
@@ -635,6 +639,22 @@ export function App() {
             t={t}
             onUnlocked={(nextDek, nextHeader) => void handleUnlocked(nextDek, nextHeader)}
             onFailedAttempt={handleFailedUnlock}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (guideOpen) {
+    return (
+      <div className="app-backdrop">
+        <div className="app-shell">
+          <HowToGuide
+            t={t}
+            language={uiPrefs.language}
+            onToggleLanguage={toggleLanguage}
+            onDone={() => setGuideOpen(false)}
+            doneLabel={t.guideDone}
           />
         </div>
       </div>
@@ -1049,6 +1069,7 @@ export function App() {
               onClearSample={() => void handleClearSample()}
               onRestoreBackup={handleRestoreBackup}
               onWipeVault={() => void handleWipeVault()}
+              onOpenGuide={() => setGuideOpen(true)}
               onNotify={showToast}
             />
           )}
