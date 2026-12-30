@@ -53,3 +53,7 @@ npm run build     # Build static bundle to dist/ (base: './')
 Contributions are welcome: see [CONTRIBUTING.md](./CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](./SECURITY.md).
 
 Bundled fonts (Plus Jakarta Sans, Noto Sans Ethiopic, JetBrains Mono) are licensed under the SIL Open Font License 1.1.
+
+## License
+
+[MIT](./LICENSE)
